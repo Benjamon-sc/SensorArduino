@@ -87,10 +87,44 @@ export class AssistantBubbleComponent implements OnInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  private formatMetricState(state: 'low' | 'ideal' | 'high'): string {
-    if (state === 'low') return 'Bajo ⬇️';
-    if (state === 'high') return 'Alto ⬆️';
-    return 'Óptimo ✅';
+  private formatMetricState(
+    metric: 'temp' | 'humidity' | 'soil',
+    state: 'low' | 'ideal' | 'high'
+  ): string {
+    if (state === 'ideal') return 'Bien ✅';
+    if (metric === 'temp') return state === 'low' ? 'Hace frío 🥶' : 'Hace calor 🔥';
+    if (metric === 'humidity') return state === 'low' ? 'Aire seco 🏜️' : 'Muy húmedo 🌫️';
+    return 'Necesita agua 💧';
+  }
+
+  private buildBeginnerActions(h: CropHealthStatus): string[] {
+    const actions: string[] = [];
+
+    if (h.soilStatus === 'low') {
+      actions.push('💧 Riega tu planta pronto, la tierra está un poco seca.');
+    }
+    if (h.tempStatus === 'low') {
+      actions.push('🧥 Hace frío para tu planta: muévela a un lugar más tibio o protégela de corrientes frías.');
+    } else if (h.tempStatus === 'high') {
+      actions.push('🌬️ Hace demasiado calor: ventila el lugar o ponla en un sitio con más sombra.');
+    }
+    if (h.humidityStatus === 'low') {
+      actions.push('🌫️ El aire está seco: puedes poner un recipiente con agua cerca para dar humedad.');
+    } else if (h.humidityStatus === 'high') {
+      actions.push('🪟 Hay mucha humedad en el aire: abre una ventana o ventila para evitar hongos.');
+    }
+
+    if (actions.length === 0) {
+      if (h.vpdStatus === 'low') {
+        actions.push('🪟 El aire está algo pesado: ventila un poco el espacio para que respire mejor.');
+      } else if (h.vpdStatus === 'high') {
+        actions.push('💧 El ambiente está algo seco: vigila que la tierra no se seque muy rápido.');
+      } else {
+        actions.push('🌿 ¡Todo está en orden! Tu planta está cómoda y no necesita cambios ahora.');
+      }
+    }
+
+    return actions;
   }
 
   private buildLiveStatusFaq(): PlantFaq {
@@ -100,7 +134,7 @@ export class AssistantBubbleComponent implements OnInit, OnDestroy {
         id: 'live-status',
         icon: '🩺',
         question,
-        answer: `Aún no hay lecturas recientes de los sensores. En cuanto el ESP32 envíe datos, podré diagnosticar el estado de tu ${this.activeProfile.name}.`,
+        answer: `Todavía estoy esperando que el sensor envíe la primera lectura. En unos momentos te cuento cómo está tu ${this.activeProfile.name} 🌱.`,
       };
     }
 
@@ -108,15 +142,23 @@ export class AssistantBubbleComponent implements OnInit, OnDestroy {
     const h = this.healthStatus;
     const t = this.activeProfile.thresholds;
     const statusIcon = h.status === 'optimal' ? '✅' : h.status === 'warning' ? '⚠️' : '🚨';
+    const friendlyHeader =
+      h.status === 'optimal'
+        ? '¡Tu planta está feliz y cómoda!'
+        : h.status === 'warning'
+        ? 'Tu planta necesita un pequeño ajuste'
+        : '¡Atención! Tu planta necesita ayuda pronto';
+
+    const actions = this.buildBeginnerActions(h);
 
     const answer = [
-      `${statusIcon} Estado general: ${h.label}`,
-      `• 🌡️ Temperatura: ${d.temperatura.toFixed(1)}°C (óptimo ${t.temp_min}–${t.temp_max}°C) → ${this.formatMetricState(h.tempStatus)}`,
-      `• 💧 Humedad amb.: ${d.humedad.toFixed(1)}% (óptimo ${t.humidity_min}–${t.humidity_max}%) → ${this.formatMetricState(h.humidityStatus)}`,
-      `• 🌱 Suelo: ${d.humedad_suelo.toFixed(1)}% (mín. ${t.soil_min}%) → ${this.formatMetricState(h.soilStatus)}`,
-      `• 💨 VPD: ${h.vpd} kPa (${h.vpdLabel})`,
+      `${statusIcon} ${friendlyHeader}`,
+      `• 🌡️ Temperatura: ${d.temperatura.toFixed(1)}°C (ideal ${t.temp_min}–${t.temp_max}°C) → ${this.formatMetricState('temp', h.tempStatus)}`,
+      `• 💧 Humedad del aire: ${d.humedad.toFixed(1)}% (ideal ${t.humidity_min}–${t.humidity_max}%) → ${this.formatMetricState('humidity', h.humidityStatus)}`,
+      `• 🌱 Humedad de la tierra: ${d.humedad_suelo.toFixed(1)}% (mínimo ${t.soil_min}%) → ${this.formatMetricState('soil', h.soilStatus)}`,
       '',
-      `💡 Recomendación: ${h.advice}`,
+      '👉 Qué hacer ahora:',
+      ...actions.map((a) => `• ${a}`),
     ].join('\n');
 
     return {
