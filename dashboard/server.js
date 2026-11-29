@@ -963,7 +963,7 @@ const possibleDistPaths = [
 ];
 
 for (const distPath of possibleDistPaths) {
-  if (fs.existsSync(distPath)) {
+  if (fs.existsSync(path.join(distPath, 'index.html'))) {
     console.log(`📦 Sirviendo frontend compilado desde: ${distPath}`);
     app.use(express.static(distPath, {
       setHeaders: (res, filePath) => {
