@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { DashboardComponent } from './components/dashboard/dashboard';
 import { LoginModalComponent } from './components/login-modal/login-modal';
 import { AuthService } from './services/auth';
@@ -10,15 +10,15 @@ import { AuthService } from './services/auth';
   template: `
     @if (auth.authenticated()) {
       <app-dashboard />
-    } @else if (!auth.checking()) {
+    } @else {
       <app-login-modal />
     }
   `,
 })
-export class App implements OnInit {
+export class App {
   auth = inject(AuthService);
 
-  ngOnInit(): void {
+  constructor() {
     this.auth.checkSession();
   }
 }

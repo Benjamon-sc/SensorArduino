@@ -6,7 +6,7 @@ const SESSION_TOKEN_KEY = 'broteconnect_session_token';
 export class AuthService {
   readonly authenticated = signal(false);
   readonly username = signal<string | null>(null);
-  readonly checking = signal(true);
+  readonly checking = signal(false);
 
   private getApiUrl(): string {
     if (typeof window !== 'undefined' && window.location) {
@@ -52,6 +52,8 @@ export class AuthService {
       this.checking.set(false);
       return;
     }
+
+    this.checking.set(true);
 
     try {
       const res = await fetch(`${this.API_URL}/auth/session`, {

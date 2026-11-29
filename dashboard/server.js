@@ -121,13 +121,19 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
   .filter(Boolean);
 
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin) return callback(null, true); // Peticiones same-origin / curl / ESP32
-      if (!CLOUD_MODE) return callback(null, true); // Desarrollo local
-      if (allowedOrigins.includes(origin)) return callback(null, true);
-      return callback(new Error('Origen no permitido por CORS'));
-    },
+  cors((req, callback) => {
+    const origin = req.headers.origin;
+    if (!origin || !CLOUD_MODE) {
+      return callback(null, { origin: true });
+    }
+    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    if (host && (origin === `http://${host}` || origin === `https://${host}`)) {
+      return callback(null, { origin: true });
+    }
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, { origin: true });
+    }
+    return callback(null, { origin: false });
   })
 );
 
