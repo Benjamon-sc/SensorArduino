@@ -99,6 +99,15 @@
         <div class="custom-editor-panel">
           <h5>⚙️ Configura los valores ideales para tu cultivo:</h5>
           <div class="custom-grid">
+            <div class="input-item full-width">
+              <label>🏷️ Nombre de la planta</label>
+              <input
+                type="text"
+                [(ngModel)]="customName"
+                maxlength="40"
+                placeholder="Ej: Tomate Cherry, Albahaca, Suculenta..."
+              />
+            </div>
             <div class="input-item">
               <label>🌡️ Temp. Máxima (°C)</label>
               <input type="number" [(ngModel)]="customTempMax" step="1" />
@@ -125,11 +134,6 @@
                 <input type="number" [(ngModel)]="customVpdMin" step="0.1" placeholder="Mín" />
                 <input type="number" [(ngModel)]="customVpdMax" step="0.1" placeholder="Máx" />
               </div>
-            </div>
-            <div class="input-item full-width">
-              <label>🔑 Clave de API (Lightsail)</label>
-              <input type="password" [(ngModel)]="apiKey" placeholder="Tu API Key configurada en el servidor" />
-              <small>Esta clave protege tu servidor para que nadie más modifique los límites.</small>
             </div>
           </div>
           <div class="custom-actions">

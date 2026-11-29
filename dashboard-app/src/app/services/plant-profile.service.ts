@@ -38,6 +38,9 @@ export class PlantProfileService {
       const data = JSON.parse(raw);
       const custom = this.profiles.find((p) => p.id === 'custom');
       if (custom && data.thresholds) {
+        if (typeof data.name === 'string' && data.name.trim()) {
+          custom.name = data.name.trim();
+        }
         custom.thresholds = { ...custom.thresholds, ...data.thresholds };
         if (data.idealVpd) custom.idealVpd = { ...custom.idealVpd, ...data.idealVpd };
       }
@@ -74,15 +77,18 @@ export class PlantProfileService {
     }
   }
 
-  updateCustomProfile(thresholds: AlertThresholds, vpdMin = 0.8, vpdMax = 1.2): void {
+  updateCustomProfile(thresholds: AlertThresholds, vpdMin = 0.8, vpdMax = 1.2, name?: string): void {
     const custom = this.profiles.find((p) => p.id === 'custom');
     if (!custom) return;
+    if (name && name.trim()) {
+      custom.name = name.trim();
+    }
     custom.thresholds = { ...thresholds };
     custom.idealVpd = { min: vpdMin, max: vpdMax };
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(
         this.CUSTOM_KEY,
-        JSON.stringify({ thresholds: custom.thresholds, idealVpd: custom.idealVpd })
+        JSON.stringify({ name: custom.name, thresholds: custom.thresholds, idealVpd: custom.idealVpd })
       );
     }
     if (this.activeProfile$.value.id === 'custom') {
@@ -90,10 +96,9 @@ export class PlantProfileService {
     }
   }
 
-  async applyProfileThresholds(apiKey?: string): Promise<void> {
+  async applyProfileThresholds(): Promise<void> {
     const profile = this.activeProfile$.value;
-    const key = apiKey || (typeof localStorage !== 'undefined' ? localStorage.getItem('dashboard_api_key') || '' : '');
-    await this.sensorService.updateThresholds(profile.thresholds, key);
+    await this.sensorService.updateThresholds(profile.thresholds);
   }
 
   getCropHealthStatus(): Observable<CropHealthStatus | null> {
