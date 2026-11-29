@@ -2,6 +2,17 @@
   <div class="charts-header">
     <h3>📊 Historial de Sensores</h3>
     <div class="export-controls">
+      <select
+        #timeFormatSelect
+        class="range-select time-format-select"
+        [value]="selectedTimeFormat"
+        (change)="onTimeFormatChange(timeFormatSelect.value)"
+        aria-label="Formato de fecha y hora en los gráficos">
+        <option value="date-time">🕒 Fecha y hora (DD/MM HH:mm)</option>
+        <option value="time-only">⏰ Solo hora (HH:mm)</option>
+        <option value="full-date-time">📅 Fecha completa (DD/MM/AAAA HH:mm)</option>
+        <option value="date-time-12h">🌗 Fecha y hora 12h (AM/PM)</option>
+      </select>
       <select #rangeSelect class="range-select" aria-label="Rango de historial para descargar">
         <option value="3" selected>Últimos 3 meses (90 días)</option>
         <option value="1">Último mes (30 días)</option>

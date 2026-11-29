@@ -1,8 +1,10 @@
 const express = require('express');
+const crypto = require('crypto');
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const readline = require('readline');
+const { verifyUser, ensureUsersFile } = require('./auth');
 let ExcelJS = null;
 try {
   ExcelJS = require('exceljs');
@@ -110,8 +112,33 @@ try {
 // EXPRESS + HTTP SERVER
 // ==========================================
 const app = express();
-app.use(cors());
-app.use(express.json());
+app.disable('x-powered-by');
+app.set('trust proxy', CLOUD_MODE ? 1 : false);
+
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true); // Peticiones same-origin / curl / ESP32
+      if (!CLOUD_MODE) return callback(null, true); // Desarrollo local
+      if (allowedOrigins.includes(origin)) return callback(null, true);
+      return callback(new Error('Origen no permitido por CORS'));
+    },
+  })
+);
+
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+app.use(express.json({ limit: '256kb' }));
 
 const server = http.createServer(app);
 
@@ -128,7 +155,106 @@ function requireApiKey(req, res, next) {
 }
 
 // API REST endpoints
-app.get('/api/status', (req, res) => {
+
+// ==========================================
+// AUTENTICACIÓN LOCAL DE SESIÓN
+// ==========================================
+ensureUsersFile();
+const activeSessions = new Map(); // token -> { username, expiresAt }
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const loginAttempts = new Map(); // ip -> { count, resetAt }
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_WINDOW_MS = 5 * 60 * 1000;
+
+function getClientIp(req) {
+  return req.headers['x-real-ip'] || req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+function extractSessionToken(req) {
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  return req.headers['x-session-token'] || (req.query && req.query.token) || '';
+}
+
+function getValidSession(token) {
+  if (!token) return null;
+  const session = activeSessions.get(token);
+  if (!session) return null;
+  if (Date.now() > session.expiresAt) {
+    activeSessions.delete(token);
+    return null;
+  }
+  return session;
+}
+
+function requireSession(req, res, next) {
+  const token = extractSessionToken(req);
+  const session = getValidSession(token);
+  if (session) {
+    req.user = session.username;
+    return next();
+  }
+  return res.status(401).json({ error: 'Sesión no iniciada o expirada' });
+}
+
+function requireApiKeyOrSession(req, res, next) {
+  const token = extractSessionToken(req);
+  if (getValidSession(token)) {
+    return next();
+  }
+  return requireApiKey(req, res, next);
+}
+
+app.post('/api/auth/login', (req, res) => {
+  const ip = getClientIp(req);
+  const now = Date.now();
+  const attempt = loginAttempts.get(ip);
+
+  if (attempt && now < attempt.resetAt && attempt.count >= MAX_LOGIN_ATTEMPTS) {
+    const waitSec = Math.ceil((attempt.resetAt - now) / 1000);
+    return res.status(429).json({
+      error: `Demasiados intentos fallidos. Espera ${waitSec}s antes de reintentar.`,
+    });
+  }
+
+  const { username, password } = req.body || {};
+  if (!verifyUser(username, password)) {
+    const current = attempt && now < attempt.resetAt ? attempt : { count: 0, resetAt: now + LOGIN_WINDOW_MS };
+    current.count += 1;
+    loginAttempts.set(ip, current);
+    return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
+  }
+
+  loginAttempts.delete(ip);
+  const token = crypto.randomBytes(32).toString('hex');
+  const cleanUser = String(username).trim();
+  activeSessions.set(token, {
+    username: cleanUser,
+    expiresAt: now + SESSION_TTL_MS,
+  });
+  return res.json({ token, username: cleanUser });
+});
+
+app.get('/api/auth/session', (req, res) => {
+  const token = extractSessionToken(req);
+  const session = getValidSession(token);
+  if (!session) {
+    return res.status(401).json({ authenticated: false });
+  }
+  return res.json({ authenticated: true, username: session.username });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  const token = extractSessionToken(req);
+  if (token) {
+    activeSessions.delete(token);
+  }
+  return res.json({ ok: true });
+});
+
+app.get('/api/status', requireSession, (req, res) => {
   res.json({
     esp32_online: esp32Online,
     last_data: lastSensorData,
@@ -138,18 +264,18 @@ app.get('/api/status', (req, res) => {
   });
 });
 
-app.get('/api/history', (req, res) => {
+app.get('/api/history', requireSession, (req, res) => {
   const limit = parseInt(req.query.limit) || HISTORY_MAX;
   const since = req.query.since ? new Date(req.query.since).getTime() : 0;
   const filtered = sensorHistory.filter(d => d.timestamp > since);
   res.json(filtered.slice(-limit));
 });
 
-app.get('/api/alerts', (req, res) => {
+app.get('/api/alerts', requireSession, (req, res) => {
   res.json(alerts.slice(-100));
 });
 
-app.post('/api/alerts/dismiss', (req, res) => {
+app.post('/api/alerts/dismiss', requireSession, (req, res) => {
   const { id } = req.body;
   if (id === 'all') {
     alerts.forEach(a => a.dismissed = true);
@@ -160,11 +286,11 @@ app.post('/api/alerts/dismiss', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/thresholds', (req, res) => {
+app.get('/api/thresholds', requireSession, (req, res) => {
   res.json(alertThresholds);
 });
 
-app.post('/api/thresholds', requireApiKey, (req, res) => {
+app.post('/api/thresholds', requireApiKeyOrSession, (req, res) => {
   alertThresholds = { ...alertThresholds, ...req.body };
   try {
     const dataDir = path.dirname(THRESHOLDS_FILE);
@@ -214,7 +340,7 @@ app.post('/api/camera/upload', requireApiKey, express.raw({ type: ['image/jpeg',
 });
 
 // Stream MJPEG generado de forma no bloqueante a partir de capturas individuales
-app.get('/api/camera/stream', (req, res) => {
+app.get('/api/camera/stream', requireSession, (req, res) => {
   // Límite estricto de clientes concurrentes para proteger la cuota de transferencia
   if (activeMjpegClients.size >= MAX_STREAM_CLIENTS) {
     return res.status(429).json({
@@ -332,7 +458,7 @@ app.get('/api/camera/stream', (req, res) => {
 });
 
 // Proxy de captura de foto (o último frame subido en modo Push)
-app.get('/api/camera/capture', (req, res) => {
+app.get('/api/camera/capture', requireSession, (req, res) => {
   if (lastUploadedFrame) {
     res.writeHead(200, {
       'Content-Type': 'image/jpeg',
@@ -364,7 +490,7 @@ app.get('/api/camera/capture', (req, res) => {
 });
 
 // Proxy de datos de sensores directos (HTTP polling fallback)
-app.get('/api/sensors/poll', (req, res) => {
+app.get('/api/sensors/poll', requireSession, (req, res) => {
   const url = `${ESP32_BASE_URL}/api/sensors`;
   http.get(url, (proxyRes) => {
     let body = '';
@@ -388,8 +514,22 @@ app.get('/api/sensors/poll', (req, res) => {
 // ==========================================
 const wss = new WebSocketServer({ server, path: '/ws' });
 
-wss.on('connection', (ws) => {
-  console.log('📱 Cliente WebSocket conectado');
+wss.on('connection', (ws, req) => {
+  let token = '';
+  try {
+    const parsedUrl = new URL(req.url || '/ws', 'http://localhost');
+    token = parsedUrl.searchParams.get('token') || '';
+  } catch {
+    token = '';
+  }
+
+  const session = getValidSession(token);
+  if (!session) {
+    ws.close(4001, 'No autorizado');
+    return;
+  }
+
+  console.log(`📱 Cliente WebSocket conectado (${session.username})`);
 
   // Enviar estado inicial
   ws.send(JSON.stringify({
@@ -476,7 +616,7 @@ function formatDisplayDate(ts) {
 }
 
 // Descarga estilizada de historial filtrado por tiempo (soporta .xlsx con colores/fuente y .csv)
-app.get('/api/history/download', async (req, res) => {
+app.get('/api/history/download', requireSession, async (req, res) => {
   const months = parseFloat(req.query.months) || 3;
   const days = parseFloat(req.query.days) || (months * 30);
   const cutoffTimestamp = Date.now() - (days * 24 * 60 * 60 * 1000);

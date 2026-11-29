@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectorRef, HostListener, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PlantProfileService } from '../../services/plant-profile.service';
@@ -14,11 +14,13 @@ import { PlantProfile } from '../../models/plant-profiles.models';
 export class ProfileSelectorComponent implements OnInit {
   private plantService = inject(PlantProfileService);
   private cdr = inject(ChangeDetectorRef);
+  private elementRef = inject(ElementRef);
 
   profiles: PlantProfile[] = this.plantService.getProfiles();
   activeProfile$ = this.plantService.getActiveProfile();
   healthStatus$ = this.plantService.getCropHealthStatus();
 
+  dropdownOpen = false;
   isEditingCustom = false;
   applied = false;
   applying = false;
@@ -54,8 +56,22 @@ export class ProfileSelectorComponent implements OnInit {
     }
   }
 
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (this.dropdownOpen && !this.elementRef.nativeElement.contains(event.target)) {
+      this.dropdownOpen = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  toggleDropdown(): void {
+    this.dropdownOpen = !this.dropdownOpen;
+    this.cdr.markForCheck();
+  }
+
   selectProfile(id: string): void {
     this.plantService.selectProfile(id);
+    this.dropdownOpen = false;
     if (id !== 'custom') {
       this.isEditingCustom = false;
     }

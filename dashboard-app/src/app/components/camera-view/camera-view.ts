@@ -26,7 +26,7 @@ export class CameraViewComponent implements OnInit, OnDestroy {
 
     // Auto-actualizar la imagen cada vez que el ESP32 sube una nueva foto
     this.sub = this.sensorService.onCameraUpdate().subscribe((timestamp) => {
-      this.lastCaptureUrl = `${this.captureUrl}?t=${timestamp}`;
+      this.lastCaptureUrl = this.sensorService.getCameraCaptureUrl(timestamp);
     });
   }
 
@@ -43,7 +43,7 @@ export class CameraViewComponent implements OnInit, OnDestroy {
 
   takeSnapshot(): void {
     // Añadir timestamp para evitar cache del navegador
-    this.lastCaptureUrl = `${this.captureUrl}?t=${Date.now()}`;
+    this.lastCaptureUrl = this.sensorService.getCameraCaptureUrl(Date.now());
   }
 
   onImageError(): void {

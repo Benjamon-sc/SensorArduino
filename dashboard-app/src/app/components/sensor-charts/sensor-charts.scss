@@ -38,10 +38,10 @@
 
   .range-select {
     background: rgba(255, 255, 255, 0.85);
-    border: 1px solid var(--border, #cbd5e1);
-    color: var(--text, #1e293b);
-    padding: 0.45rem 0.75rem;
-    border-radius: 8px;
+    border: 1.5px solid rgba(56, 189, 248, 0.35);
+    color: var(--text, #064E3B);
+    padding: 0.45rem 0.85rem;
+    border-radius: 14px;
     font-size: 0.85rem;
     font-weight: 500;
     cursor: pointer;
@@ -49,8 +49,8 @@
     transition: all 0.2s ease;
 
     &:hover, &:focus {
-      border-color: #2563eb;
-      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+      border-color: var(--primary, #38BDF8);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
     }
   }
 
@@ -58,11 +58,11 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    background: linear-gradient(135deg, #34D399 0%, #10B981 100%);
     color: white;
     border: none;
-    padding: 0.45rem 0.9rem;
-    border-radius: 8px;
+    padding: 0.45rem 1rem;
+    border-radius: 14px;
     font-size: 0.85rem;
     font-weight: 600;
     cursor: pointer;

@@ -14,6 +14,10 @@ import { SensorData } from '../../models/sensor.models';
 
 Chart.register(...registerables);
 
+export type TimeFormatOption = 'date-time' | 'time-only' | 'full-date-time' | 'date-time-12h';
+
+const TIME_FORMAT_STORAGE_KEY = 'broteconnect_chart_time_format';
+
 @Component({
   selector: 'app-sensor-charts',
   standalone: true,
@@ -29,7 +33,9 @@ export class SensorChartsComponent implements OnInit, AfterViewInit, OnDestroy {
   private humChart!: Chart;
   private soilChart!: Chart;
   private sub!: Subscription;
+  private latestHistory: SensorData[] = [];
   downloading = false;
+  selectedTimeFormat: TimeFormatOption = 'date-time';
 
   constructor(
     private sensorService: SensorDataService,
@@ -53,7 +59,32 @@ export class SensorChartsComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  ngOnInit(): void {}
+  ngOnInit(): void {
+    try {
+      const saved = localStorage.getItem(TIME_FORMAT_STORAGE_KEY) as TimeFormatOption | null;
+      if (saved && ['date-time', 'time-only', 'full-date-time', 'date-time-12h'].includes(saved)) {
+        this.selectedTimeFormat = saved;
+      }
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+  }
+
+  onTimeFormatChange(value: string): void {
+    const validFormats: TimeFormatOption[] = ['date-time', 'time-only', 'full-date-time', 'date-time-12h'];
+    if (!validFormats.includes(value as TimeFormatOption)) return;
+
+    this.selectedTimeFormat = value as TimeFormatOption;
+    try {
+      localStorage.setItem(TIME_FORMAT_STORAGE_KEY, this.selectedTimeFormat);
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+
+    if (this.latestHistory.length > 0) {
+      this.updateCharts(this.latestHistory);
+    }
+  }
 
   ngAfterViewInit(): void {
     this.createCharts();
@@ -186,11 +217,28 @@ export class SensorChartsComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  private formatTimestamp(timestamp: string | number | Date): string {
+    const date = new Date(timestamp);
+    if (isNaN(date.getTime())) return '';
+
+    const formatOptions: Record<TimeFormatOption, Intl.DateTimeFormatOptions> = {
+      'date-time': { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false },
+      'time-only': { hour: '2-digit', minute: '2-digit', hour12: false },
+      'full-date-time': { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false },
+      'date-time-12h': { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: true },
+    };
+
+    const options = formatOptions[this.selectedTimeFormat] || formatOptions['date-time'];
+    const formatted = this.selectedTimeFormat === 'time-only'
+      ? date.toLocaleTimeString('es-AR', options)
+      : date.toLocaleString('es-AR', options);
+
+    return formatted.replace(',', '');
+  }
+
   private updateCharts(history: SensorData[]): void {
-    const labels = history.map((d) => {
-      const date = new Date(d.timestamp);
-      return date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    });
+    this.latestHistory = history;
+    const labels = history.map((d) => this.formatTimestamp(d.timestamp));
 
     this.tempChart.data.labels = labels;
     this.tempChart.data.datasets[0].data = history.map((d) =>

@@ -8,21 +8,53 @@
       </div>
     </div>
 
-    <!-- Pestañas de Especies y Personalizado -->
-    <div class="tabs-container">
-      @for (profile of profiles; track profile.id) {
+    <!-- Menú Desplegable de Especies Exóticas y Personalizado -->
+    @if (activeProfile$ | async; as active) {
+      <div class="profile-dropdown" [class.open]="dropdownOpen">
         <button
           type="button"
-          class="tab-btn"
-          [class.active]="(activeProfile$ | async)?.id === profile.id"
-          (click)="selectProfile(profile.id)"
+          class="dropdown-trigger"
+          (click)="toggleDropdown()"
+          [attr.aria-expanded]="dropdownOpen"
+          aria-haspopup="listbox"
         >
-          <span class="tab-icon">{{ profile.icon }}</span>
-          <span class="tab-label">{{ profile.name }}</span>
-          <span class="tab-badge">{{ profile.category }}</span>
+          <span class="trigger-left">
+            <span class="tab-icon">{{ active.icon }}</span>
+            <span class="trigger-text">
+              <span class="tab-label">{{ active.name }}</span>
+              <span class="tab-badge">{{ active.category }}</span>
+            </span>
+          </span>
+          <span class="chevron" [class.rotated]="dropdownOpen">▾</span>
         </button>
-      }
-    </div>
+
+        @if (dropdownOpen) {
+          <ul class="dropdown-menu" role="listbox">
+            @for (profile of profiles; track profile.id) {
+              <li>
+                <button
+                  type="button"
+                  role="option"
+                  class="dropdown-item"
+                  [class.active]="active.id === profile.id"
+                  [attr.aria-selected]="active.id === profile.id"
+                  (click)="selectProfile(profile.id)"
+                >
+                  <span class="item-icon">{{ profile.icon }}</span>
+                  <span class="item-info">
+                    <span class="item-name">{{ profile.name }}</span>
+                    <span class="item-cat">{{ profile.category }}</span>
+                  </span>
+                  @if (active.id === profile.id) {
+                    <span class="item-check">✓</span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
   </div>
 
   @if (activeProfile$ | async; as active) {

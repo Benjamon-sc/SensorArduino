@@ -1,0 +1,67 @@
+<div class="win7-overlay" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="win7-window">
+    <div class="win7-titlebar">
+      <div class="win7-title-left">
+        <span class="win7-title-icon">🌱</span>
+        <span id="loginTitle" class="win7-title-text">BroteConnect — Iniciar sesión</span>
+      </div>
+      <div class="win7-caption-decor" aria-hidden="true">
+        <span class="win7-orb"></span>
+      </div>
+    </div>
+
+    <div class="win7-inner-frame">
+      <div class="win7-avatar-section">
+        <div class="win7-avatar-frame">
+          <img src="/assistant-icon.png" alt="Icono BroteConnect" class="win7-avatar-img" />
+        </div>
+        <h2 class="win7-welcome">Bienvenido</h2>
+        <p class="win7-subtitle">Inicia sesión para acceder al panel</p>
+      </div>
+
+      <form class="win7-form" (ngSubmit)="submit()">
+        <div class="win7-field">
+          <label for="login-user">Usuario</label>
+          <input
+            id="login-user"
+            name="username"
+            type="text"
+            [(ngModel)]="username"
+            placeholder="Nombre de usuario"
+            autocomplete="username"
+            [disabled]="loading()"
+            autofocus
+          />
+        </div>
+
+        <div class="win7-field">
+          <label for="login-pass">Contraseña</label>
+          <input
+            id="login-pass"
+            name="password"
+            type="password"
+            [(ngModel)]="password"
+            placeholder="••••••••"
+            autocomplete="current-password"
+            [disabled]="loading()"
+          />
+        </div>
+
+        @if (errorMsg()) {
+          <div class="win7-error" role="alert">
+            <span>⚠️</span>
+            <span>{{ errorMsg() }}</span>
+          </div>
+        }
+
+        <button type="submit" class="win7-login-btn" [disabled]="loading()">
+          {{ loading() ? 'Verificando...' : 'Iniciar sesión' }}
+        </button>
+      </form>
+
+      <p class="win7-footer-note">
+        Cuentas administradas localmente en el equipo
+      </p>
+    </div>
+  </div>
+</div>

@@ -1,26 +1,31 @@
-import { Injectable, OnDestroy } from '@angular/core';
+import { Injectable, OnDestroy, inject } from '@angular/core';
 import { Subject, Observable } from 'rxjs';
 import { WSMessage } from '../models/sensor.models';
+import { AuthService } from './auth';
 
 @Injectable({ providedIn: 'root' })
 export class WebsocketService implements OnDestroy {
+  private auth = inject(AuthService);
   private ws: WebSocket | null = null;
   private messages$ = new Subject<WSMessage>();
   private reconnectTimer: any = null;
   
   private getWsUrl(): string {
+    const token = this.auth.getToken() || '';
+    const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : '';
     if (typeof window !== 'undefined' && window.location) {
       if (window.location.port === '4200') {
-        return `ws://${window.location.hostname}:3000/ws`;
+        return `ws://${window.location.hostname}:3000/ws${tokenQuery}`;
       }
       const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      return `${wsProtocol}//${window.location.host}/ws`;
+      return `${wsProtocol}//${window.location.host}/ws${tokenQuery}`;
     }
-    return 'ws://localhost:3000/ws';
+    return `ws://localhost:3000/ws${tokenQuery}`;
   }
 
   connect(): void {
     if (this.ws?.readyState === WebSocket.OPEN) return;
+    if (!this.auth.getToken()) return;
 
     this.ws = new WebSocket(this.getWsUrl());
 
@@ -37,7 +42,11 @@ export class WebsocketService implements OnDestroy {
       }
     };
 
-    this.ws.onclose = () => {
+    this.ws.onclose = (event) => {
+      if (event.code === 4001) {
+        console.warn('🔒 WebSocket cerrado: sesión no autorizada');
+        return;
+      }
       console.log('⚠️ WebSocket desconectado. Reconectando en 3s...');
       this.scheduleReconnect();
     };

@@ -13,13 +13,18 @@ yarn-error.log*
 
 # Compilaciones y builds temporales
 /dist/
+dashboard-app/dist/
 build/
 .angular/
+
+# Documentos y recursos locales originales
+DocumentosRequerimientos/
 
 # Logs y volcados
 logs/
 *.log
 dashboard/data/
+dashboard/USUARIOS_LOCAL.md
 *.csv
 
 # Archivos del Sistema Operativo y Editor
