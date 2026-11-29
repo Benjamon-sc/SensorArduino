@@ -183,6 +183,11 @@
     transform: translateX(2px);
   }
 
+  &.live-status-btn {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(56, 189, 248, 0.16) 100%);
+    border-color: rgba(16, 185, 129, 0.45);
+  }
+
   .faq-icon {
     font-size: 1.05rem;
     flex-shrink: 0;
@@ -219,6 +224,7 @@
   }
 
   .answer-bubble {
+  white-space: pre-line;
     padding: 0.85rem 1rem;
     border-radius: 18px;
     background: rgba(240, 253, 244, 0.9);

@@ -337,6 +337,7 @@ app.post('/api/camera/upload', requireApiKey, express.raw({ type: ['image/jpeg',
     lastUploadedFrame = req.body;
     lastUploadedFrameTime = Date.now();
     touchEsp32();
+    saveDailyCaptureIfNeeded(req.body);
     broadcastWS({ type: 'camera_update', timestamp: lastUploadedFrameTime });
     broadcastFrameToMjpeg(lastUploadedFrame);
     console.log(`📸 Nuevo frame de cámara recibido (${req.body.length} bytes)`);
@@ -495,6 +496,42 @@ app.get('/api/camera/capture', requireSession, (req, res) => {
   });
 });
 
+// Listar capturas diarias guardadas (ordenadas de más reciente a más antigua)
+app.get('/api/camera/daily', requireSession, async (req, res) => {
+  try {
+    const entries = await fs.promises.readdir(DAILY_CAPTURES_DIR);
+    const validPattern = /^\d{4}-\d{2}-\d{2}\.(jpg|jpeg|png)$/i;
+    const files = entries
+      .filter((name) => validPattern.test(name))
+      .sort((a, b) => b.localeCompare(a));
+
+    const captures = files.map((file) => ({
+      date: file.replace(/\.\w+$/, ''),
+      file,
+    }));
+    res.json({ captures });
+  } catch (err) {
+    console.error('⚠️ Error al listar capturas diarias:', err.message);
+    res.status(500).json({ error: 'No se pudieron listar las capturas diarias' });
+  }
+});
+
+// Obtener una captura diaria específica por nombre de archivo validado
+app.get('/api/camera/daily/:file', requireSession, (req, res) => {
+  const file = req.params.file || '';
+  if (!/^\d{4}-\d{2}-\d{2}\.(jpg|jpeg|png)$/i.test(file)) {
+    return res.status(400).json({ error: 'Nombre de archivo inválido' });
+  }
+
+  const filePath = path.join(DAILY_CAPTURES_DIR, file);
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: 'Captura diaria no encontrada' });
+  }
+
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.sendFile(filePath);
+});
+
 // Proxy de datos de sensores directos (HTTP polling fallback)
 app.get('/api/sensors/poll', requireSession, (req, res) => {
   const url = `${ESP32_BASE_URL}/api/sensors`;
@@ -567,6 +604,39 @@ function broadcastWS(message) {
 const DATA_DIR = path.join(__dirname, 'data');
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+const DAILY_CAPTURES_DIR = path.join(DATA_DIR, 'daily-captures');
+if (!fs.existsSync(DAILY_CAPTURES_DIR)) {
+  fs.mkdirSync(DAILY_CAPTURES_DIR, { recursive: true });
+}
+let lastSavedDailyDate = '';
+
+function getTodayDateString() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function saveDailyCaptureIfNeeded(imageBuffer) {
+  if (!imageBuffer || imageBuffer.length === 0) return;
+  const today = getTodayDateString();
+  if (lastSavedDailyDate === today) return;
+
+  const targetPath = path.join(DAILY_CAPTURES_DIR, `${today}.jpg`);
+  if (fs.existsSync(targetPath)) {
+    lastSavedDailyDate = today;
+    return;
+  }
+
+  lastSavedDailyDate = today;
+  fs.promises.writeFile(targetPath, imageBuffer)
+    .then(() => console.log(`📅 Captura diaria guardada: ${today}.jpg`))
+    .catch((err) => {
+      lastSavedDailyDate = '';
+      console.error('⚠️ Error al guardar captura diaria:', err.message);
+    });
 }
 const CSV_FILE = path.join(DATA_DIR, 'sensor_history.csv');
 if (!fs.existsSync(CSV_FILE)) {

@@ -29,6 +29,71 @@
       </button>
     </div>
   </div>
+  <div class="daily-summary-section">
+    <div class="daily-summary-header">
+      <span class="summary-title">📅 Resumen diario (últimas 24h)</span>
+      <div class="summary-badges">
+        <span class="profile-badge">{{ activeProfile.icon }} {{ activeProfile.name }}</span>
+        <span class="samples-badge">{{ dailySummary.count }} lecturas</span>
+      </div>
+    </div>
+    <div class="daily-summary-grid">
+      <div class="summary-card temp">
+        <div class="summary-card-label">🌡️ Temperatura</div>
+        <div class="summary-stats">
+          <div class="stat-item">
+            <span class="stat-label">Mín</span>
+            <span class="stat-value">{{ formatStat(dailySummary.temp.min, '°C') }}</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Prom</span>
+            <span class="stat-value highlight">{{ formatStat(dailySummary.temp.avg, '°C') }}</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Máx</span>
+            <span class="stat-value">{{ formatStat(dailySummary.temp.max, '°C') }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-card hum">
+        <div class="summary-card-label">💧 Humedad Ambiente</div>
+        <div class="summary-stats">
+          <div class="stat-item">
+            <span class="stat-label">Mín</span>
+            <span class="stat-value">{{ formatStat(dailySummary.hum.min, '%') }}</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Prom</span>
+            <span class="stat-value highlight">{{ formatStat(dailySummary.hum.avg, '%') }}</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Máx</span>
+            <span class="stat-value">{{ formatStat(dailySummary.hum.max, '%') }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-card soil">
+        <div class="summary-card-label">🌱 Humedad del Suelo</div>
+        <div class="summary-stats">
+          <div class="stat-item">
+            <span class="stat-label">Mín</span>
+            <span class="stat-value">{{ formatStat(dailySummary.soil.min, '%') }}</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Prom</span>
+            <span class="stat-value highlight">{{ formatStat(dailySummary.soil.avg, '%') }}</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Máx</span>
+            <span class="stat-value">{{ formatStat(dailySummary.soil.max, '%') }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="charts-grid">
     <div class="chart-card">
       <canvas #tempChart></canvas>

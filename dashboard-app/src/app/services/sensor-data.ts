@@ -9,6 +9,11 @@ import {
   InitData,
 } from '../models/sensor.models';
 
+export interface DailyCaptureItem {
+  date: string;
+  file: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SensorDataService {
   private getApiUrl(): string {
@@ -88,6 +93,18 @@ export class SensorDataService {
 
   getHistory(): Observable<SensorData[]> {
     return this.history$.asObservable();
+  }
+
+  async getHistorySince(sinceMs: number): Promise<SensorData[]> {
+    const sinceIso = new Date(sinceMs).toISOString();
+    const res = await fetch(`${this.API_URL}/history?since=${encodeURIComponent(sinceIso)}`, {
+      headers: this.getAuthHeaders(),
+    });
+    if (!res.ok) {
+      throw new Error(`Error ${res.status} al obtener historial`);
+    }
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
   }
 
   getAlerts(): Observable<AlertData[]> {
@@ -171,6 +188,23 @@ export class SensorDataService {
     if (timestamp !== undefined) params.set('t', String(timestamp));
     const qs = params.toString();
     return `${this.API_URL}/camera/capture${qs ? `?${qs}` : ''}`;
+  }
+
+  async getDailyCaptures(): Promise<DailyCaptureItem[]> {
+    const res = await fetch(`${this.API_URL}/camera/daily`, {
+      headers: this.getAuthHeaders(),
+    });
+    if (!res.ok) {
+      throw new Error(`Error ${res.status} al obtener capturas diarias`);
+    }
+    const data = await res.json();
+    return Array.isArray(data?.captures) ? data.captures : [];
+  }
+
+  getDailyCaptureUrl(file: string): string {
+    const token = this.auth.getToken();
+    const tokenParam = token ? `?token=${encodeURIComponent(token)}` : '';
+    return `${this.API_URL}/camera/daily/${encodeURIComponent(file)}${tokenParam}`;
   }
 
   getExportHistoryUrl(months: number = 3, format: string = 'xlsx'): string {

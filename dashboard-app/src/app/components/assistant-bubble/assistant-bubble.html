@@ -20,6 +20,11 @@
             ¡Hola! 🌱 Elige una pregunta sobre <strong>{{ activeProfile.name }}</strong>:
           </p>
           <div class="faq-list">
+            <button type="button" class="faq-btn live-status-btn" (click)="askLiveStatus()">
+              <span class="faq-icon">🩺</span>
+              <span class="faq-text">¿Cómo está mi planta ahora?</span>
+              <span class="faq-arrow">›</span>
+            </button>
             @for (faq of activeProfile.faqs; track faq.id) {
               <button type="button" class="faq-btn" (click)="selectFaq(faq)">
                 <span class="faq-icon">{{ faq.icon }}</span>
