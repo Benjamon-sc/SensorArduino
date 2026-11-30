@@ -43,7 +43,7 @@ El prototipo funciona si se cumplen los siguientes cinco puntos:
 | Recurso | Enlace o ubicación |
 |---|---|
 | Repositorio del código | https://github.com/Benjamon-sc/SensorArduino |
-| Web (dashboard en la nube) | http://18.226.105.167/ |
+| Web (dashboard en la nube) | http://18.226.105.167/ - http://broteconnect.duckdns.org/ |
 | Rama y versión actual | https://github.com/Benjamon-sc/SensorArduino/tree/rama-desarrollo (20-11-2026) |
 | Firmware ESP32-S3 | `Sensores.ino` (raíz del repositorio) |
 | Servidor (backend) | `dashboard/server.js` |
