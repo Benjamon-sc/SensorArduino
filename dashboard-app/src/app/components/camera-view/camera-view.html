@@ -9,7 +9,18 @@
         📸 Captura
       </button>
       @if (!isStreaming) {
-        <button class="cam-btn refresh" (click)="takeSnapshot()">
+        <select
+          #dailySelect
+          class="cam-select"
+          [value]="selectedDailyFile"
+          (change)="onDailyCaptureChange(dailySelect.value)"
+          aria-label="Historial de capturas diarias">
+          <option value="">📸 Captura actual</option>
+          @for (cap of dailyCaptures; track cap.file) {
+            <option [value]="cap.file">📅 {{ cap.date }}</option>
+          }
+        </select>
+        <button class="cam-btn refresh" (click)="takeSnapshot()" title="Actualizar captura actual">
           🔄
         </button>
       }

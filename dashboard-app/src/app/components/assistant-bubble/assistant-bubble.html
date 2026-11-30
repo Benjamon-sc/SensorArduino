@@ -1,0 +1,67 @@
+<div class="assistant-wrapper">
+  @if (isOpen) {
+    <div class="assistant-menu" role="dialog" aria-label="Asistente BroteConnect">
+      <div class="assistant-header">
+        <div class="assistant-brand">
+          <img src="assistant-icon.png" alt="Asistente BroteConnect" class="mini-avatar" />
+          <div>
+            <h4>Asistente BroteConnect</h4>
+            <span class="plant-context">{{ activeProfile.icon }} {{ activeProfile.name }}</span>
+          </div>
+        </div>
+        <button type="button" class="close-btn" (click)="closeMenu()" aria-label="Cerrar asistente">
+          ✕
+        </button>
+      </div>
+
+      <div class="assistant-body">
+        @if (!selectedFaq) {
+          <p class="intro-msg">
+            ¡Hola! 🌱 Elige una pregunta sobre <strong>{{ activeProfile.name }}</strong>:
+          </p>
+          <div class="faq-list">
+            <button type="button" class="faq-btn live-status-btn" (click)="askLiveStatus()">
+              <span class="faq-icon">🩺</span>
+              <span class="faq-text">¿Cómo está mi planta ahora?</span>
+              <span class="faq-arrow">›</span>
+            </button>
+            @for (faq of activeProfile.faqs; track faq.id) {
+              <button type="button" class="faq-btn" (click)="selectFaq(faq)">
+                <span class="faq-icon">{{ faq.icon }}</span>
+                <span class="faq-text">{{ faq.question }}</span>
+                <span class="faq-arrow">›</span>
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="answer-view">
+            <div class="question-pill">
+              <span>{{ selectedFaq.icon }}</span>
+              <span>{{ selectedFaq.question }}</span>
+            </div>
+            <div class="answer-bubble">
+              {{ selectedFaq.answer }}
+            </div>
+            <button type="button" class="back-btn" (click)="backToQuestions()">
+              ← Ver otras preguntas
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <button
+    type="button"
+    class="assistant-fab"
+    [class.open]="isOpen"
+    (click)="toggleMenu()"
+    title="Asistente de cultivo BroteConnect"
+    aria-label="Abrir asistente de cultivo"
+  >
+    <img src="assistant-icon.png" alt="Asistente BroteConnect" />
+    @if (!isOpen) {
+      <span class="fab-tooltip">¿Dudas de tu planta?</span>
+    }
+  </button>
+</div>

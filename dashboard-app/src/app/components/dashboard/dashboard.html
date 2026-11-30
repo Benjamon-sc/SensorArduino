@@ -6,9 +6,22 @@
         {{ (esp32Online$ | async) ? '🟢 En línea' : '🔴 Desconectado' }}
       </span>
     </div>
-    <button class="settings-btn" (click)="toggleSettings()">
-      ⚙️ Ajustes
-    </button>
+    <div class="header-actions">
+      <button
+        class="music-btn"
+        [class.playing]="isMusicPlaying()"
+        (click)="toggleMusic()"
+        [attr.aria-label]="isMusicPlaying() ? 'Pausar música de fondo' : 'Reproducir música de fondo'"
+        title="Música de fondo (Frutiger Aero)">
+        {{ isMusicPlaying() ? '🎵 Música ON' : '🔇 Música OFF' }}
+      </button>
+      <button class="settings-btn" (click)="toggleSettings()">
+        ⚙️ Ajustes
+      </button>
+      <button class="logout-btn" (click)="logout()" title="Cerrar sesión">
+        🚪 Salir
+      </button>
+    </div>
   </header>
 
   @if (showSettings) {
@@ -32,4 +45,6 @@
   <section class="charts-section">
     <app-sensor-charts />
   </section>
+
+  <app-assistant-bubble />
 </div>

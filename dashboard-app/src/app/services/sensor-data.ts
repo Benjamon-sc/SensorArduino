@@ -1,12 +1,18 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { WebsocketService } from './websocket';
+import { AuthService } from './auth';
 import {
   SensorData,
   AlertData,
   AlertThresholds,
   InitData,
 } from '../models/sensor.models';
+
+export interface DailyCaptureItem {
+  date: string;
+  file: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class SensorDataService {
@@ -21,6 +27,16 @@ export class SensorDataService {
   }
 
   private readonly API_URL = this.getApiUrl();
+  private auth = inject(AuthService);
+
+  private getAuthHeaders(extra: Record<string, string> = {}): Record<string, string> {
+    const headers: Record<string, string> = { ...extra };
+    const token = this.auth.getToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    return headers;
+  }
 
   private currentData$ = new BehaviorSubject<SensorData | null>(null);
   private history$ = new BehaviorSubject<SensorData[]>([]);
@@ -79,6 +95,18 @@ export class SensorDataService {
     return this.history$.asObservable();
   }
 
+  async getHistorySince(sinceMs: number): Promise<SensorData[]> {
+    const sinceIso = new Date(sinceMs).toISOString();
+    const res = await fetch(`${this.API_URL}/history?since=${encodeURIComponent(sinceIso)}`, {
+      headers: this.getAuthHeaders(),
+    });
+    if (!res.ok) {
+      throw new Error(`Error ${res.status} al obtener historial`);
+    }
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  }
+
   getAlerts(): Observable<AlertData[]> {
     return this.alerts$.asObservable();
   }
@@ -97,7 +125,7 @@ export class SensorDataService {
 
   async dismissAlert(id: string): Promise<void> {
     const key = typeof localStorage !== 'undefined' ? localStorage.getItem('dashboard_api_key') : null;
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const headers = this.getAuthHeaders({ 'Content-Type': 'application/json' });
     if (key) headers['X-API-Key'] = key;
 
     await fetch(`${this.API_URL}/alerts/dismiss`, {
@@ -114,7 +142,7 @@ export class SensorDataService {
 
   async updateThresholds(thresholds: Partial<AlertThresholds>, apiKey?: string): Promise<void> {
     const key = apiKey ?? (typeof localStorage !== 'undefined' ? localStorage.getItem('dashboard_api_key') : null) ?? '';
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const headers = this.getAuthHeaders({ 'Content-Type': 'application/json' });
     if (key) {
       headers['X-API-Key'] = key;
     }
@@ -148,11 +176,35 @@ export class SensorDataService {
   }
 
   getCameraStreamUrl(): string {
-    return `${this.API_URL}/camera/stream`;
+    const token = this.auth.getToken();
+    const tokenParam = token ? `?token=${encodeURIComponent(token)}` : '';
+    return `${this.API_URL}/camera/stream${tokenParam}`;
   }
 
-  getCameraCaptureUrl(): string {
-    return `${this.API_URL}/camera/capture`;
+  getCameraCaptureUrl(timestamp?: number): string {
+    const params = new URLSearchParams();
+    const token = this.auth.getToken();
+    if (token) params.set('token', token);
+    if (timestamp !== undefined) params.set('t', String(timestamp));
+    const qs = params.toString();
+    return `${this.API_URL}/camera/capture${qs ? `?${qs}` : ''}`;
+  }
+
+  async getDailyCaptures(): Promise<DailyCaptureItem[]> {
+    const res = await fetch(`${this.API_URL}/camera/daily`, {
+      headers: this.getAuthHeaders(),
+    });
+    if (!res.ok) {
+      throw new Error(`Error ${res.status} al obtener capturas diarias`);
+    }
+    const data = await res.json();
+    return Array.isArray(data?.captures) ? data.captures : [];
+  }
+
+  getDailyCaptureUrl(file: string): string {
+    const token = this.auth.getToken();
+    const tokenParam = token ? `?token=${encodeURIComponent(token)}` : '';
+    return `${this.API_URL}/camera/daily/${encodeURIComponent(file)}${tokenParam}`;
   }
 
   getExportHistoryUrl(months: number = 3, format: string = 'xlsx'): string {
@@ -163,7 +215,7 @@ export class SensorDataService {
 
   async downloadHistory(months: number = 3, format: string = 'xlsx'): Promise<void> {
     const url = this.getExportHistoryUrl(months, format);
-    const res = await fetch(url);
+    const res = await fetch(url, { headers: this.getAuthHeaders() });
     if (!res.ok) {
       throw new Error(`Error ${res.status}: no se pudo generar el archivo de historial`);
     }

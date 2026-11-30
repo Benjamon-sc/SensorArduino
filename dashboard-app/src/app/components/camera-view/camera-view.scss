@@ -36,7 +36,28 @@
 
 .camera-controls {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.cam-select {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-family: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s ease;
+
+  &:hover, &:focus {
+    border-color: var(--primary, #38BDF8);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+  }
 }
 
 .cam-btn {

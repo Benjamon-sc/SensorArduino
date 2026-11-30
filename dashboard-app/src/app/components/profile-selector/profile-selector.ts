@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectorRef, HostListener, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PlantProfileService } from '../../services/plant-profile.service';
@@ -14,18 +14,20 @@ import { PlantProfile } from '../../models/plant-profiles.models';
 export class ProfileSelectorComponent implements OnInit {
   private plantService = inject(PlantProfileService);
   private cdr = inject(ChangeDetectorRef);
+  private elementRef = inject(ElementRef);
 
   profiles: PlantProfile[] = this.plantService.getProfiles();
   activeProfile$ = this.plantService.getActiveProfile();
   healthStatus$ = this.plantService.getCropHealthStatus();
 
+  dropdownOpen = false;
   isEditingCustom = false;
   applied = false;
   applying = false;
   errorMsg = '';
-  apiKey = '';
 
   // Formulario del perfil personalizado
+  customName = '';
   customTempMax = 30;
   customTempMin = 15;
   customHumidityMax = 80;
@@ -35,15 +37,13 @@ export class ProfileSelectorComponent implements OnInit {
   customVpdMax = 1.2;
 
   ngOnInit(): void {
-    if (typeof localStorage !== 'undefined') {
-      this.apiKey = localStorage.getItem('dashboard_api_key') || '';
-    }
     this.syncFormWithCustomProfile();
   }
 
   private syncFormWithCustomProfile(): void {
     const custom = this.profiles.find((p) => p.id === 'custom');
     if (custom) {
+      this.customName = custom.name;
       this.customTempMax = custom.thresholds.temp_max;
       this.customTempMin = custom.thresholds.temp_min;
       this.customHumidityMax = custom.thresholds.humidity_max;
@@ -54,8 +54,22 @@ export class ProfileSelectorComponent implements OnInit {
     }
   }
 
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (this.dropdownOpen && !this.elementRef.nativeElement.contains(event.target)) {
+      this.dropdownOpen = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  toggleDropdown(): void {
+    this.dropdownOpen = !this.dropdownOpen;
+    this.cdr.markForCheck();
+  }
+
   selectProfile(id: string): void {
     this.plantService.selectProfile(id);
+    this.dropdownOpen = false;
     if (id !== 'custom') {
       this.isEditingCustom = false;
     }
@@ -74,10 +88,6 @@ export class ProfileSelectorComponent implements OnInit {
       this.errorMsg = '';
       this.cdr.markForCheck();
 
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('dashboard_api_key', this.apiKey);
-      }
-
       this.plantService.updateCustomProfile(
         {
           temp_max: this.customTempMax,
@@ -87,10 +97,11 @@ export class ProfileSelectorComponent implements OnInit {
           soil_min: this.customSoilMin,
         },
         this.customVpdMin,
-        this.customVpdMax
+        this.customVpdMax,
+        this.customName
       );
 
-      await this.plantService.applyProfileThresholds(this.apiKey);
+      await this.plantService.applyProfileThresholds();
       this.applied = true;
       this.isEditingCustom = false;
       this.cdr.markForCheck();
@@ -113,7 +124,7 @@ export class ProfileSelectorComponent implements OnInit {
       this.errorMsg = '';
       this.cdr.markForCheck();
 
-      await this.plantService.applyProfileThresholds(this.apiKey);
+      await this.plantService.applyProfileThresholds();
       this.applied = true;
       this.cdr.markForCheck();
 
@@ -131,8 +142,8 @@ export class ProfileSelectorComponent implements OnInit {
 
   private handleApiError(err: any): void {
     const msg = err.message || '';
-    if (msg.includes('401') || msg.toLowerCase().includes('autorizado') || msg.toLowerCase().includes('api key')) {
-      this.errorMsg = '🔒 Acceso protegido: Debes ingresar tu Clave de API en ⚙️ Ajustes para guardar en AWS Lightsail.';
+    if (msg.includes('401') || msg.toLowerCase().includes('autorizado')) {
+      this.errorMsg = '🔒 Sesión expirada o no autorizada: Inicia sesión nuevamente para guardar los límites.';
     } else {
       this.errorMsg = msg || 'Error al conectar con el servidor en la nube.';
     }
